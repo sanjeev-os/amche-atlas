@@ -605,13 +605,6 @@ export class MapMarkerManager {
         docked.forEach(m => {
             m.marker.getElement().style.visibility = listed.includes(m) ? '' : 'hidden';
         });
-        // Scoped to this map's own container, not the document: the console's
-        // atlas browser mounts a second map (.mini-map, see atlas-sources.js),
-        // whose control containers carry the same classes and can sit earlier
-        // in the document. A document-wide query then returns that hidden
-        // 0x0 rail at left 0, which drives dockWidth to 0 and collapses the
-        // whole column onto the left edge. Also matches the MapLibre class,
-        // since under ?renderer=maplibre the mapbox one may be absent.
         const rail = this._map.getContainer()
             .querySelector('.mapboxgl-ctrl-top-right, .maplibregl-ctrl-top-right');
         const railRect = rail?.getBoundingClientRect();
