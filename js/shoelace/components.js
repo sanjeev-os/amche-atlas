@@ -53,4 +53,6 @@ import { setBasePath } from '@shoelace-style/shoelace/dist/utilities/base-path.j
  * under /dev/; the script URL is correct in every case because the bundled
  * chunk and the copied icons keep a fixed relative position.
  */
-setBasePath(new URL('../shoelace', import.meta.url).href);
+setBasePath(import.meta.env?.DEV
+    ? '/node_modules/@shoelace-style/shoelace/dist'
+    : new URL('../shoelace', import.meta.url).href);
