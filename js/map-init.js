@@ -20,6 +20,7 @@ import { MapAttributionControl } from './map-attribution-control.js';
 import { StreetviewControl } from './streetview-control.js';
 import { LegendControl } from './legend-control.js';
 import { MapContextMessagesControl } from './map-context-messages-control.js';
+import { watchMapboxTokenErrors } from './mapbox-token-warning.js';
 import { ShortcutMenu } from './shortcut-menu.js';
 import { RouteDragHandler } from './search/directions-layer.js';
 import { MapLocationMenuControl } from './map-location-menu-control.js';
@@ -1154,6 +1155,7 @@ export class MapInitializer {
             window.scaleControl.addBeside(window.legendControl);
             window.contextMessagesControl = new MapContextMessagesControl();
             window.contextMessagesControl.onAdd(map);
+            watchMapboxTokenErrors(map);
             // Not mounted as a map control - triggered from the last item in
             // the layer-stack strip (see layer-stack-strip.js) instead, via a
             // 'toggle-export' message its own listener already handles.
