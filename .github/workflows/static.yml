@@ -46,6 +46,8 @@ jobs:
 
       # Install dependencies and build main branch with Vite
       - name: Build main branch
+        env:
+          VITE_MAPBOX_TOKEN: ${{ vars.MAPBOX_TOKEN }}
         run: |
           cd temp_main
           echo "Installing dependencies..."
@@ -83,6 +85,8 @@ jobs:
       # Install dependencies and build dev branch with Vite
       - name: Build dev branch
         if: env.dev_exists == 'true'
+        env:
+          VITE_MAPBOX_TOKEN: ${{ vars.MAPBOX_TOKEN }}
         run: |
           cd temp_dev
           echo "Installing dependencies..."
