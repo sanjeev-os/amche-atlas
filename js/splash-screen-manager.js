@@ -571,10 +571,10 @@ export class SplashScreenManager {
     buildMergedLayerIds(atlasId) {
         const reg = window.layerRegistry;
         if (!reg) return [];
-        const idsFrom = (id) => (reg.getAtlasLayers(id) || [])
-            .filter(l => l.initiallyChecked)
-            .map(l => l.id)
-            .filter(Boolean);
+        const idsFrom = (id) => {
+            const loaded = (reg.getAtlasLayers(id) || []).filter(l => l.initiallyChecked).map(l => l.id).filter(Boolean);
+            return loaded.length ? loaded : (reg.getAtlasMetadata(id)?.initialLayers || []);
+        };
         const atlasLayers = idsFrom(atlasId);
         const indexLayers = idsFrom('index');
         return [...atlasLayers, ...indexLayers.filter(id => !atlasLayers.includes(id))];

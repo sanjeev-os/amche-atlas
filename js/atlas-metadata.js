@@ -117,5 +117,8 @@ export function buildAtlasMetadata(atlasId, config, { url = null } = {}) {
         // and routes"), loaded by a live switch through js/atlas-pins.js.
         markers: Array.isArray(config.markers) ? config.markers : null,
         routes: Array.isArray(config.routes) ? config.routes : null,
+        initialLayers: (config.layers || [])
+            .filter(l => l && typeof l === 'object' && l.initiallyChecked === true && l.id)
+            .map(l => l.id),
     };
 }

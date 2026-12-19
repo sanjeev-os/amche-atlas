@@ -109,4 +109,12 @@ describe('atlas metadata manifest', () => {
             `leaked into buildAtlasMetadata()`
         ).toBeLessThan(configSize / 4);
     });
+
+    it('lists each atlas\'s initiallyChecked layers, so a location pick can turn them on before the config loads', () => {
+        const meta = buildAtlasMetadata('t', {
+            name: 'T',
+            layers: [{ id: 'a', initiallyChecked: true }, { id: 'b' }, 'c', { id: 'd', initiallyChecked: true }],
+        });
+        expect(meta.initialLayers).toEqual(['a', 'd']);
+    });
 });
