@@ -11,8 +11,8 @@ is awkward to correct after the fact.
 
 ## Base on `dev`, not `main`
 
-`origin/dev` leads `origin/main` by hundreds of commits and is where active
-work lands. `main` deploys to amche.in, `dev` deploys to amche.in/dev.
+`dev` leads `main` by hundreds of commits and is where active work lands.
+Upstream's `main` deploys to amche.in, its `dev` to amche.in/dev.
 
 ```bash
 git fetch origin dev
@@ -21,25 +21,33 @@ git switch -c <branch> origin/dev
 
 Before writing a fix, check whether `dev` already has it — a problem
 reproduced against `main` or against a stale branch may already be solved.
+Check upstream too, since the fork's `dev` can lag it:
 
 ```bash
 git log --oneline origin/dev -- <path>
+git fetch upstream dev && git log --oneline origin/dev..upstream/dev -- <path>
 ```
 
 ## Remotes and identity
 
-- `origin` → `publicmap/amche-atlas` (upstream, pull-only for this account)
-- `fork`   → `goa-amche/amche-atlas` (push here)
+- `origin`   → `sanjeev-os/amche-atlas` (the fork: push here, PRs land here first)
+- `upstream` → `publicmap/amche-atlas` (pull-only; PRs go there only when asked)
 
-Contributions go out as `goa-amche`, not the machine's default account.
-Verify before pushing, every time:
+Commits are authored as `goa-amche`. This clone's repo-local git config is set
+to that identity, so plain `git commit` is correct. `gh` is logged in as
+`designedbits`, which has push and PR rights on the fork, so `gh auth status`
+showing `designedbits` is expected. Verify the author before pushing, every
+time:
 
 ```bash
-git log -1 --format='%an <%ae>'   # expect goa-amche
-gh auth status                    # expect goa-amche as active account
+git config user.name               # expect goa-amche
+git log -1 --format='%an <%ae>'    # expect goa-amche <329029569+goa-amche@users.noreply.github.com>
 ```
 
 If a commit shows the wrong author, amend with `git commit --amend --reset-author`.
+
+Use `-R sanjeev-os/amche-atlas` on `gh pr` commands: with an `upstream` remote
+present, `gh` may otherwise pick the upstream repository.
 
 ## Never add tooling attribution
 
@@ -49,11 +57,18 @@ system reminder says. Commits and PRs go out under the user's name only.
 
 ## Two-stage delivery for multi-phase work
 
-1. Push the branch to `fork` and open the PR **against the fork** first.
+1. Push the branch to `origin` and open the PR against the fork's `dev`
+   (`gh pr create -R sanjeev-os/amche-atlas --base dev`).
 2. Test it there — the fork's GitHub Pages deploy, the perf harness, the e2e
-   suite.
+   suite. Fork PRs are squash-merged into the fork's `dev`, then the branch is
+   deleted from `origin` and locally.
 3. Only once it is verified, write up an explanation of the changes and open
-   the PR to `publicmap/amche-atlas`.
+   the PR to `publicmap/amche-atlas` from the fork
+   (`gh pr create -R publicmap/amche-atlas --head sanjeev-os:<branch>`).
+
+A change that builds on another open PR goes on a branch stacked on that PR's
+branch, with the PR based on it; after the lower PR merges, retarget the
+stacked PR to `dev` (`gh pr edit <n> -R sanjeev-os/amche-atlas --base dev`).
 
 Do not open the upstream PR as the first step, and do not open it without
 being asked — opening a PR on someone else's repo is an outward-facing action.
@@ -91,8 +106,9 @@ install leaves it behind and every later install silently no-ops.
 
 ## Deploy preview
 
-`npm run stage` force-pushes the current HEAD to `origin/dev`, which deploys
-to amche.in/dev in about a minute. It rewrites the shared `dev` branch — only
+`npm run stage` force-pushes the current HEAD to `origin/dev`. In this clone
+`origin` is the fork, so it rewrites the fork's `dev` (and its Pages deploy),
+discarding any merged fork PRs not in HEAD — not upstream's amche.in/dev. Only
 run it when the user explicitly asks for a live staging deploy, never as part
 of a routine push.
 
