@@ -9,14 +9,15 @@
     <script>
         console.log(`[Timing] inline-script (page head) parsing at t=${Math.round(performance.now())}ms`);
         window.amche = {};
-        window.amche.MAPBOXGL_ACCESS_TOKEN = /(^|\.)amche\.in$/.test(window.location.hostname)
-            ? 'pk.eyJ1Ijoib3NtaW5kaWEiLCJhIjoiY202czRpbWdpMDNyZjJwczJqZXdkMGR1eSJ9.eQQf--msfqtZIamJN-KKVQ'
-            : atob('UWZELXRjUmpyNW04eDhNdldKRkFQcy4wbkl4Sm1kbVIyY29CVFl6aG5Nc3AyY3dnamEwQVhZcmhYYmpKaU9pRW1Jc0lDTndRalptRkdkekpHWmlvakkxSnllLmtw').split('').reverse().join('');; // Mapbox Token by OpenStreetMap India Community for amche.in under not for profit community use https://www.mapbox.com/nonprofit . Please replace token for other uses
-        // The first token above is restricted to amche.in; every other origin -
-        // this fork's GitHub Pages deploy, localhost, 127.0.0.1, a phone on the
-        // LAN - uses the fork's unrestricted token, stored reversed and base64-encoded
-        // so secret scanners do not flag it (it is public; the browser sends it to
-        // Mapbox in plain text with every tile request). Load once with
+        var forkMapboxToken = '%VITE_MAPBOX_TOKEN%';
+        window.amche.MAPBOXGL_ACCESS_TOKEN = /(^|\.)amche\.in$/.test(window.location.hostname) || forkMapboxToken.charAt(0) === '%'
+            ? 'pk.eyJ1Ijoib3NtaW5kaWEiLCJhIjoiY202czRpbWdpMDNyZjJwczJqZXdkMGR1eSJ9.eQQf--msfqtZIamJN-KKVQ' // Mapbox Token by OpenStreetMap India Community for amche.in under not for profit community use https://www.mapbox.com/nonprofit . Please replace token for other uses
+            : forkMapboxToken;
+        // The built-in token is restricted to amche.in. Every other origin - a
+        // fork's deploy, localhost, 127.0.0.1, a phone on the LAN - uses
+        // VITE_MAPBOX_TOKEN, filled in by Vite from the environment at build
+        // time (.env.local locally, a project or repository variable when
+        // deployed); without it the built-in token is used. Load once with
         // ?mapbox-token=pk... to use your own instead; it is remembered for that origin and dropped
         // from the URL so it cannot leak into a shared permalink. Clear it
         // again with ?mapbox-token= on its own.
