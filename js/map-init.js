@@ -912,6 +912,7 @@ export class MapInitializer {
         installStyleReferenceContext();
         // Route badges are drawn on demand, per travel mode and colour.
         installRouteBadgeImages(map);
+        watchMapboxTokenErrors(map);
         window.dispatchEvent(new CustomEvent('mapInstanceReady', { detail: { map } }));
 
         // Mount the geolocation control IMMEDIATELY (before map.on('load')) so
@@ -959,6 +960,7 @@ export class MapInitializer {
         // Setup proper cursor handling for map dragging
         map.on('load', async () => {
             console.log(`[GPS] map.on('load') fired at t=${Math.round(performance.now())}ms`);
+            window.amche.mapLoadFired = true;
 
             // Initialize slot layers for proper layer ordering
             // Reference: https://docs.mapbox.com/style-spec/reference/slots/
@@ -1155,7 +1157,6 @@ export class MapInitializer {
             window.scaleControl.addBeside(window.legendControl);
             window.contextMessagesControl = new MapContextMessagesControl();
             window.contextMessagesControl.onAdd(map);
-            watchMapboxTokenErrors(map);
             // Not mounted as a map control - triggered from the last item in
             // the layer-stack strip (see layer-stack-strip.js) instead, via a
             // 'toggle-export' message its own listener already handles.

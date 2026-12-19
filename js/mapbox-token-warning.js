@@ -14,13 +14,27 @@ export function mapboxRefusal(error) {
     return { status, html: MESSAGES[status] };
 }
 
+export function isTerrainRequest(url) {
+    return /\/mapbox\.(terrain-rgb|terrain-dem-v1|mapbox-terrain-dem-v1)\//.test(url || '');
+}
+
+function dropRefusedTerrain(map, url) {
+    if (!isTerrainRequest(url) || !map.getTerrain?.()) return;
+    console.warn('[Mapbox] Terrain tiles refused - turning 3D terrain off so the map can render');
+    map.setTerrain(null);
+}
+
 export function watchMapboxTokenErrors(map) {
     const shown = new Set();
+    const show = (refusal) => MapContextMessagesControl.show(refusal.html, { id: `${MESSAGE_ID}-${refusal.status}`, duration: 0 });
     map.on('error', (event) => {
         const refusal = mapboxRefusal(event?.error);
-        if (!refusal || shown.has(refusal.status)) return;
+        if (!refusal) return;
+        dropRefusedTerrain(map, event.error.url);
+        if (shown.has(refusal.status)) return;
         shown.add(refusal.status);
         console.warn(`[Mapbox] ${refusal.status} for ${event.error.url.replace(/access_token=[^&]+/, 'access_token=…')}`);
-        MapContextMessagesControl.show(refusal.html, { id: `${MESSAGE_ID}-${refusal.status}`, duration: 0 });
+        if (window.contextMessagesControl) show(refusal);
+        else map.once('load', () => show(refusal));
     });
 }
