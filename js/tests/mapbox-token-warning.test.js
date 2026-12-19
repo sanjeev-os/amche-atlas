@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapboxRefusal } from '../mapbox-token-warning.js';
+import { mapboxRefusal, isTerrainRequest } from '../mapbox-token-warning.js';
 
 describe('Mapbox token refusal warning', () => {
     it('recognises refused and rate-limited Mapbox requests', () => {
@@ -13,5 +13,12 @@ describe('Mapbox token refusal warning', () => {
         expect(mapboxRefusal({ status: 403, url: 'https://notmapbox.com.evil.example/x' })).toBeNull();
         expect(mapboxRefusal({ status: 404, url: 'https://api.mapbox.com/v4/x.pbf' })).toBeNull();
         expect(mapboxRefusal(undefined)).toBeNull();
+    });
+
+    it('recognises terrain elevation tile requests', () => {
+        expect(isTerrainRequest('https://api.mapbox.com/v4/mapbox.terrain-rgb/14/11555/7481.webp?sku=x')).toBe(true);
+        expect(isTerrainRequest('https://api.mapbox.com/v4/mapbox.mapbox-terrain-dem-v1/12/1/2.webp')).toBe(true);
+        expect(isTerrainRequest('https://api.mapbox.com/v4/mapbox.satellite/14/1/2.jpg')).toBe(false);
+        expect(isTerrainRequest(undefined)).toBe(false);
     });
 });

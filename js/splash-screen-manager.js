@@ -732,6 +732,12 @@ export class SplashScreenManager {
      * earliest available signal: map.on('load') (style + initial tiles
      * parsed) — much earlier than mapDisplayReady, which is gated on a full
      * map.idle and can be several seconds after the map is usable.
+     *
+     * If 'load' already fired before this runs (a reload with cached
+     * scripts), map.loaded() is no stand-in: it stays false while any source
+     * keeps failing tiles (a 429ing Mapbox token, a 404ing tile server), and
+     * the splash would wait forever. map-init.js records the event in
+     * window.amche.mapLoadFired instead.
      */
     watchForMapReady() {
         const proceed = () => {
@@ -749,7 +755,7 @@ export class SplashScreenManager {
         const attachLoad = (m) => {
             if (this.autoProceed.cancelled || this.hasProceeded) return;
             if (window.mapDisplayReady) { proceed(); return; }
-            if (typeof m.loaded === 'function' && m.loaded()) proceed();
+            if (window.amche?.mapLoadFired || (typeof m.loaded === 'function' && m.loaded())) proceed();
             else m.once('load', proceed);
         };
 
