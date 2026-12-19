@@ -20,6 +20,7 @@ import { sanitizeId, isValidId, nextSerialId, labelToId, uniqueId, sanitizeRoute
 import * as markerRegistry from './marker-registry.js';
 import { WAYPOINT_PIN_COLOR, routeStore } from './search/route-store.js';
 import { stopMarkers } from './marker-dock-links.js';
+import { DOCK_GRIP_HEIGHT, loadDockOffsets, saveDockOffsets, clampDockPosition, renderDockGrip } from './marker-dock-grip.js';
 import { routeTitle } from './search/route-meta.js';
 import { RasterPixelInspector } from './raster-pixel-inspector.js';
 import { inspectStyleLayers, buildStyleInspectionHTML } from './style-layer-inspector.js';
@@ -223,6 +224,10 @@ const MARKER_ID_ERROR_COLOR = '#ef4444';
  * from the corner its leader meets, whichever side of the point it sits on
  * (see _syncMarkerLeader).
  */
+export function dockSide(x, width) {
+    return x < width / 2 ? 'left' : 'right';
+}
+
 function dockOrder(a, b) {
     return (Number(a.saved) - Number(b.saved)) || (a.dockSeq - b.dockSeq);
 }
@@ -429,6 +434,7 @@ export class MapMarkerManager {
         const m = this._markers.get(markerId);
         if (!m?.contentEl) return;
         m.docked = true;
+        m.dockSide ||= dockSide(this._map.project(m.marker.getLngLat()).x, this._map.getContainer().clientWidth);
         m.marker.getElement().classList.add('marker-docked');
         if (m.dockSeq == null) m.dockSeq = this._dockSeq = (this._dockSeq || 0) + 1;
         if (!m.dockObserver && typeof ResizeObserver === 'function') {
@@ -567,7 +573,8 @@ export class MapMarkerManager {
     }
 
     /**
-     * Docked panels form one column under the map console, lined up with it:
+     * Docked panels form a column on the side nearer their point - under the
+     * map console on the left, beside the tool rail on the right:
      * unsaved markers first, staying put, then the saved ones, scrolling in
      * whatever height is left. A route's stops are not listed - their route's
      * card in Find shows them - unless one is selected or still unsaved; their
@@ -582,6 +589,7 @@ export class MapMarkerManager {
         });
         const docked = [...this._markers.values()].filter(m => m.docked && m.contentEl && !m.routeHidden);
         if (!docked.length) {
+            this._removeDockGrips(container);
             this._renderDockedLeaders(container, []);
             return;
         }
@@ -591,6 +599,7 @@ export class MapMarkerManager {
         const head = consoleEl?.querySelector('.map-control-bar-head');
         if (!consoleEl || !head) return;
         if (consoleEl.dataset.mode === 'find') {
+            this._removeDockGrips(container);
             this._renderDockedLeaders(container, docked, { lines: false });
             return;
         }
@@ -610,12 +619,65 @@ export class MapMarkerManager {
         const railRect = rail?.getBoundingClientRect();
         const railLeft = railRect?.left || canvas.right - 52;
         const dockWidth = Math.max(0, Math.min(mainRect.width, railLeft - canvas.left - 2 * MARKER_DOCK_GAP));
-        const panelLeft = railLeft - MARKER_DOCK_GAP - dockWidth;
-        this._dockGeometry = { panelLeft, width: dockWidth };
-        const width = `${Math.round(dockWidth)}px`;
+        const columns = {
+            left: { panelLeft: mainRect.left, width: dockWidth, top: consoleEl.getBoundingClientRect().bottom + MARKER_DOCK_GAP + DOCK_GRIP_HEIGHT },
+            right: { panelLeft: railLeft - MARKER_DOCK_GAP - dockWidth, width: dockWidth, top: mainRect.top }
+        };
+        const narrow = columns.left.panelLeft + dockWidth + MARKER_DOCK_GAP > columns.right.panelLeft;
+        this._dockGeometries = {};
+        this._dockLayouts = {};
+        this._dockMaxScrolls = {};
+        this._dockScrolls ||= {};
+        const containerBox = container.getBoundingClientRect();
+        this._dockOffsets ||= loadDockOffsets();
+        const bounds = {
+            left: canvas.left + MARKER_DOCK_GAP, right: canvas.right - MARKER_DOCK_GAP,
+            top: canvas.top + MARKER_DOCK_GAP, bottom: Math.min(canvas.bottom, window.innerHeight) - MARKER_DOCK_GAP
+        };
+        Object.entries(columns).forEach(([side, geometry]) => {
+            const drag = this._dockDrag?.side === side ? this._dockDrag : null;
+            const offset = drag?.offset || this._dockOffsets[side] || { dx: 0, dy: 0 };
+            const origin = { panelLeft: geometry.panelLeft, top: geometry.top };
+            Object.assign(geometry, clampDockPosition({
+                panelLeft: origin.panelLeft + offset.dx, top: origin.top + offset.dy, width: geometry.width
+            }, bounds));
+            if (drag) drag.applied = { dx: geometry.panelLeft - origin.panelLeft, dy: geometry.top - origin.top };
+            const column = listed.filter(m => (narrow ? 'right' : m.dockSide || 'right') === side);
+            if (column.length) this._dockGeometries[side] = geometry;
+            this._layoutDockColumn(side, column, geometry, canvas, containerBox);
+            renderDockGrip(container, side, column.length ? geometry : null, this._dockGripHandlers(side));
+        });
+        this._renderDockedLeaders(container, docked);
+    }
 
-        let top = mainRect.top;
-        this._dockLayout = { ordered: listed };
+    _dockGripHandlers(side) {
+        return {
+            onMove: (dx, dy) => {
+                const base = this._dockOffsets[side] || { dx: 0, dy: 0 };
+                this._dockDrag = { side, offset: { dx: base.dx + dx, dy: base.dy + dy } };
+                this._layoutDockedPanels();
+            },
+            onEnd: () => {
+                if (this._dockDrag?.applied) this._dockOffsets[side] = this._dockDrag.applied;
+                this._dockDrag = null;
+                saveDockOffsets(this._dockOffsets);
+                this._layoutDockedPanels();
+            },
+            onReset: () => {
+                delete this._dockOffsets[side];
+                saveDockOffsets(this._dockOffsets);
+                this._layoutDockedPanels();
+            }
+        };
+    }
+
+    _removeDockGrips(container) {
+        container.querySelectorAll(':scope > .marker-dock-grip').forEach(grip => grip.remove());
+    }
+
+    _layoutDockColumn(side, listed, { panelLeft, width: dockWidth, top }, canvas, containerBox) {
+        const width = `${Math.round(dockWidth)}px`;
+        this._dockLayouts[side] = { ordered: listed };
         const heights = listed.map(m => {
             const open = m.contentEl.querySelector('.marker-menu-body')?.style.display !== 'none';
             const editing = m.marker.getElement().dataset.idEditing === '1';
@@ -641,16 +703,16 @@ export class MapMarkerManager {
             top += heights[i] + MARKER_DOCK_GAP;
         }
         const limit = Math.min(canvas.bottom, window.innerHeight) - MARKER_DOCK_GAP;
-        this._dockMaxScroll = Math.max(0, top - MARKER_DOCK_GAP - limit);
-        this._dockScroll = Math.min(Math.max(this._dockScroll || 0, 0), this._dockMaxScroll);
+        const maxScroll = this._dockMaxScrolls[side] = Math.max(0, top - MARKER_DOCK_GAP - limit);
+        const scroll = this._dockScrolls[side] = Math.min(Math.max(this._dockScrolls[side] || 0, 0), maxScroll);
 
-        const containerBox = container.getBoundingClientRect();
         listed.forEach((m, i) => {
             const scrolls = i >= fixedCount;
-            const y = scrolls ? raws[i] - this._dockScroll : raws[i];
+            const y = scrolls ? raws[i] - scroll : raws[i];
             const h = heights[i];
             const hidden = scrolls && (y + h <= regionTop || y >= limit);
             const el = m.marker.getElement();
+            m.dockColumn = side;
             if (hidden) el.style.visibility = 'hidden';
             const clipTop = scrolls ? Math.max(0, regionTop - y) : 0;
             const clipBottom = scrolls ? Math.max(0, y + h - limit) : 0;
@@ -668,7 +730,6 @@ export class MapMarkerManager {
             this._applyPanelTransform(m);
             this._syncMarkerLeader(el);
         });
-        this._renderDockedLeaders(container, docked);
     }
 
     /**
@@ -697,7 +758,7 @@ export class MapMarkerManager {
                 m.dragging = true;
                 contentEl.style.transform = `translate(${base.x + dx}px, ${base.y + dy}px)`;
                 intent = this._dockDropIntent(m, e);
-                this._showDropIndicator(intent);
+                this._showDropIndicator(intent, m);
                 this._syncMarkerLeader(m.marker.getElement());
                 e.preventDefault();
             };
@@ -728,8 +789,8 @@ export class MapMarkerManager {
         const x = pointer.clientX - canvas.left;
         const y = pointer.clientY - canvas.top;
         if (x < 0 || y < 0 || x > canvas.width || y > canvas.height) return null;
-        const dock = this._dockGeometry;
-        if (dock && pointer.clientX >= dock.panelLeft && pointer.clientX <= dock.panelLeft + dock.width) return null;
+        if (Object.values(this._dockGeometries || {}).some(d =>
+            pointer.clientX >= d.panelLeft && pointer.clientX <= d.panelLeft + d.width)) return null;
         const hits = this._map.queryRenderedFeatures([[x - 8, y - 8], [x + 8, y + 8]]);
         const ids = hits.map(f => f.properties?.kind === 'route' && f.properties?.routeId).filter(Boolean);
         return routeStore.routes.find(r => ids.includes(r.id) && !r.hidden && !r.markerIds.includes(m.id)) || null;
@@ -746,7 +807,7 @@ export class MapMarkerManager {
         if (route) return { mode: 'map-route', route, x: pointer.clientX, y: pointer.clientY };
         const box = m.contentEl.getBoundingClientRect();
         const centre = box.top + box.height / 2;
-        const others = (this._dockLayout?.ordered || []).filter(o => o !== m && o.contentEl
+        const others = (this._dockLayouts?.[m.dockColumn]?.ordered || []).filter(o => o !== m && o.contentEl
             && o.marker.getElement().style.visibility !== 'hidden');
         const rects = others.map(o => o.contentEl.getBoundingClientRect());
         const onto = rects.findIndex(r => centre > r.top + r.height * 0.25 && centre < r.bottom - r.height * 0.25);
@@ -759,7 +820,7 @@ export class MapMarkerManager {
         return { mode: 'insert', index, y };
     }
 
-    _showDropIndicator(intent) {
+    _showDropIndicator(intent, m) {
         const container = this._map?.getCanvasContainer?.();
         if (!container || !intent) return;
         let el = container.querySelector(':scope > .marker-dock-drop');
@@ -769,7 +830,7 @@ export class MapMarkerManager {
             container.appendChild(el);
         }
         const box = container.getBoundingClientRect();
-        const { panelLeft, width } = this._dockGeometry || { panelLeft: 0, width: 200 };
+        const { panelLeft, width } = this._dockGeometries?.[m?.dockColumn] || { panelLeft: 0, width: 200 };
         const amber = '#f59e0b';
         this.hoverRoute(intent.mode === 'map-route' ? intent.route.id : null);
         if (intent.mode === 'map-route') {
@@ -792,7 +853,7 @@ export class MapMarkerManager {
     }
 
     _applyDockOrder(m, index) {
-        const others = (this._dockLayout?.ordered || []).filter(o => o !== m);
+        const others = (this._dockLayouts?.[m.dockColumn]?.ordered || []).filter(o => o !== m);
         others.splice(index, 0, m);
         others.forEach((o, i) => { o.dockSeq = i + 1; });
     }
@@ -819,6 +880,7 @@ export class MapMarkerManager {
 
     _undockMarkerPanel(m) {
         m.docked = false;
+        m.dockSide = null;
         m.undockedByUser = true;
         const leader = m.marker.getElement().querySelector('.marker-leader');
         m.marker.getElement().classList.remove('marker-docked');
@@ -856,9 +918,9 @@ export class MapMarkerManager {
 
     /** Wheel over a docked panel scrolls the column when it overflows, instead of zooming the map. */
     _scrollDock(e) {
-        if (!this._dockMaxScroll) return;
         const panel = e.target?.closest?.('.marker-content');
-        if (!panel || ![...this._markers.values()].some(m => m.docked && m.contentEl === panel)) return;
+        const side = panel && [...this._markers.values()].find(m => m.docked && m.contentEl === panel)?.dockColumn;
+        if (!side || !this._dockMaxScrolls?.[side]) return;
         const inner = e.target.closest('.marker-menu-body, .marker-summary-details');
         if (inner && inner.scrollHeight > inner.clientHeight) {
             const atTop = inner.scrollTop <= 0 && e.deltaY < 0;
@@ -867,7 +929,7 @@ export class MapMarkerManager {
         }
         e.preventDefault();
         e.stopPropagation();
-        this._dockScroll = Math.min(Math.max((this._dockScroll || 0) + e.deltaY, 0), this._dockMaxScroll);
+        this._dockScrolls[side] = Math.min(Math.max((this._dockScrolls[side] || 0) + e.deltaY, 0), this._dockMaxScrolls[side]);
         this._layoutDockedPanels();
     }
 
@@ -1202,7 +1264,7 @@ export class MapMarkerManager {
             return markerId;
         }
         const ref = { id: null };
-        const options = { dock: true };
+        const options = { dock: false };
         if (route) options.onRemove = () => routeStore.dropTemporaryStop(route.id, ref.id);
         const markerId = this.addMarker(lngLat, features, options);
         ref.id = markerId;
