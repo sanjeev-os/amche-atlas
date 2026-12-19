@@ -605,7 +605,10 @@ export class MapMarkerManager {
         docked.forEach(m => {
             m.marker.getElement().style.visibility = listed.includes(m) ? '' : 'hidden';
         });
-        const railLeft = document.querySelector('.mapboxgl-ctrl-top-right')?.getBoundingClientRect().left || canvas.right - 52;
+        const rail = this._map.getContainer()
+            .querySelector('.mapboxgl-ctrl-top-right, .maplibregl-ctrl-top-right');
+        const railRect = rail?.getBoundingClientRect();
+        const railLeft = railRect?.left || canvas.right - 52;
         const dockWidth = Math.max(0, Math.min(mainRect.width, railLeft - canvas.left - 2 * MARKER_DOCK_GAP));
         const panelLeft = railLeft - MARKER_DOCK_GAP - dockWidth;
         this._dockGeometry = { panelLeft, width: dockWidth };
