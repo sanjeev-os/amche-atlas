@@ -1032,7 +1032,8 @@
     height: 150px;
 }
 
-.streetview-panel-header {
+.streetview-panel-header,
+.legend-panel-header {
     flex-shrink: 0;
     display: flex;
     align-items: center;
@@ -1041,7 +1042,8 @@
     border-bottom: 1px solid var(--console-line);
 }
 
-.streetview-panel-title {
+.streetview-panel-title,
+.legend-panel-title {
     font-size: 10.5px;
     font-weight: 700;
     letter-spacing: 0.1em;
@@ -1049,7 +1051,8 @@
     color: var(--console-ink-3);
 }
 
-.streetview-panel-close {
+.streetview-panel-close,
+.legend-panel-close {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1063,9 +1066,75 @@
     cursor: pointer;
 }
 
-.streetview-panel-close:hover {
+.streetview-panel-close:hover,
+.legend-panel-close:hover {
     background: var(--console-raised);
     color: var(--console-ink);
+}
+
+/* Legend (js/legend-control.js): the list button in the scale row opens the
+   legend of every map that is on, above the row. */
+.legend-panel {
+    position: absolute;
+    right: 8px;
+    bottom: 56px;
+    z-index: 1000;
+    display: none;
+    flex-direction: column;
+    width: 320px;
+    max-width: calc(100% - 16px);
+    background: var(--console-surface);
+    border: 1px solid var(--console-line-strong);
+    box-shadow: var(--console-shadow);
+    color: var(--console-ink);
+}
+
+.legend-panel.legend-panel--open {
+    display: flex;
+}
+
+.legend-panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 4px 10px 10px;
+}
+
+.legend-panel-group {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--console-line);
+}
+
+.legend-panel-group:last-child {
+    border-bottom: 0;
+}
+
+.legend-panel .layer-thumbnail-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--console-ink);
+}
+
+.legend-panel .layer-thumbnail-attribution {
+    margin-top: 2px;
+    font-size: 10.5px;
+    line-height: 1.35;
+    color: var(--console-ink-3);
+}
+
+.legend-panel .layer-thumbnail-attribution a {
+    color: inherit;
+    text-decoration: none;
+}
+
+.legend-panel .layer-thumbnail-attribution a:hover {
+    text-decoration: underline;
+}
+
+.legend-panel-empty {
+    padding: 12px 0;
+    font-size: 12px;
+    color: var(--console-ink-3);
 }
 
 .streetview-panel-frame {
