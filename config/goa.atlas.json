@@ -3447,7 +3447,7 @@
       "legendImage": "assets/map-layers/goa/2011-czmp-legend.png",
       "type": "tms",
       "id": "2011-czmp",
-      "url": "https://indianopenmaps.fly.dev/not-so-open/coastal/goa/regulation/ncscm/{z}/{x}/{y}.webp",
+      "url": "https://indianopenmaps.com/not-so-open/coastal/goa/regulation/ncscm/{z}/{x}/{y}.webp",
       "attribution": "<a href='https://czmp.ncscm.res.in/'>National Center For Sustainable Coastal Management</a>, <a href='https://datameet.org'>Datameet Community</a>"
     },
     {

@@ -1259,12 +1259,12 @@
       "id": "overture-buildings",
       "type": "vector",
       "title": "Overture Buildings",
-      "description": "Global building footprints from Overture Maps (release 2026-09-23.1), merging OpenStreetMap, Microsoft, Google Open Buildings and other sources.",
+      "description": "Global building footprints from Overture Maps (release 2026-12-16.0), merging OpenStreetMap, Microsoft, Google Open Buildings and other sources.",
       "tags": [
         "buildings",
         "overture"
       ],
-      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-09-23.1/buildings.pmtiles",
+      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/buildings.pmtiles",
       "sourceLayer": "building",
       "minzoom": 0,
       "maxzoom": 14,
@@ -1304,13 +1304,13 @@
       "id": "overture-transportation",
       "type": "vector",
       "title": "Overture Roads",
-      "description": "Road, rail and water segments from Overture Maps (release 2026-09-23.1).",
+      "description": "Road, rail and water segments from Overture Maps (release 2026-12-16.0).",
       "tags": [
         "roads",
         "transportation",
         "overture"
       ],
-      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-09-23.1/transportation.pmtiles",
+      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/transportation.pmtiles",
       "sourceLayer": "segment",
       "minzoom": 0,
       "maxzoom": 14,
@@ -1338,13 +1338,13 @@
       "id": "overture-places",
       "type": "vector",
       "title": "Overture Places",
-      "description": "Points of interest from Overture Maps (release 2026-09-23.1).",
+      "description": "Points of interest from Overture Maps (release 2026-12-16.0).",
       "tags": [
         "places",
         "poi",
         "overture"
       ],
-      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-09-23.1/places.pmtiles",
+      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/places.pmtiles",
       "sourceLayer": "place",
       "minzoom": 0,
       "maxzoom": 14,
@@ -1374,12 +1374,12 @@
       "id": "overture-divisions",
       "type": "vector",
       "title": "Overture Division Boundaries",
-      "description": "Administrative boundaries (countries, regions, districts) from Overture Maps (release 2026-09-23.1).",
+      "description": "Administrative boundaries (countries, regions, districts) from Overture Maps (release 2026-12-16.0).",
       "tags": [
         "boundaries",
         "overture"
       ],
-      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-09-23.1/divisions.pmtiles",
+      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/divisions.pmtiles",
       "sourceLayer": "division_boundary",
       "minzoom": 0,
       "maxzoom": 12,
@@ -1411,12 +1411,12 @@
       "id": "overture-land-use",
       "type": "vector",
       "title": "Overture Land Use",
-      "description": "Land use polygons from the Overture Maps base theme (release 2026-09-23.1).",
+      "description": "Land use polygons from the Overture Maps base theme (release 2026-12-16.0).",
       "tags": [
         "land-use",
         "overture"
       ],
-      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-09-23.1/base.pmtiles",
+      "url": "https://overturemaps-extras-us-west-2.s3.us-west-2.amazonaws.com/tiles/2026-12-16.0/base.pmtiles",
       "sourceLayer": "land_use",
       "minzoom": 0,
       "maxzoom": 13,
