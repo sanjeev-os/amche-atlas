@@ -1,6 +1,6 @@
 ---
 name: layer-type
-description: Add, modify or audit an amche-atlas layer source type (style, vector, geojson, tms, wmts, wms, cog, csv, sheet, overpass, js, img, raster-style-layer, layer-group). Use whenever a new `type` value is introduced in js/mapbox-api.js, when an existing type's loader/visibility/opacity/removal behaviour changes, or when asked why a layer type renders in the wrong stacking slot.
+description: Add, modify or audit an amche-atlas layer source type (style, vector, geojson, tms, wmts, wms, cog, csv, sheet, overpass, js, img, raster-style-layer, layer-group). Use whenever a new `type` value is introduced in js/layer-types/, when an existing type's loader/visibility/opacity/removal behaviour changes, or when asked why a layer type renders in the wrong stacking slot.
 ---
 
 # Layer source types
@@ -23,18 +23,20 @@ After editing, prove each touchpoint rather than trusting that it was done.
 Replace `<type>` with the new type name:
 
 ```bash
-# 1. All five dispatch switches in mapbox-api.js must name the type.
+# 1. All five dispatch switches must name the type.
 #    Expect 5+ hits across createLayerGroup, updateLayerGroupVisibility,
-#    removeLayerGroup, updateLayerOpacity, getLayerGroupIds.
-grep -n "'<type>'" js/mapbox-api.js
+#    removeLayerGroup, updateLayerOpacity (js/layer-types/index.js) and
+#    getLayerGroupIds (js/mapbox-api/layer-ids.js).
+grep -n "'<type>'" js/layer-types/index.js js/mapbox-api/layer-ids.js
 
 # 2. The stacking slot must be decided explicitly in getInsertPosition().
 #    Raster-like types belong in the 'bottom' bucket; vector-like types that
 #    are queried and sit between basemap and labels return null (middle).
 grep -n "getInsertPosition" -A 40 js/layer-order-manager.js | grep -n "<type>"
 
-# 3. The four handler methods must exist.
-grep -nE "_create|_update.*Visibility|_remove|_update.*Opacity" js/mapbox-api.js | grep -i "<type>"
+# 3. The four handler methods must exist, and the module must be installed.
+grep -nE "_create|_update.*Visibility|_remove|_update.*Opacity" js/layer-types/*.js | grep -i "<type>"
+grep -n "<type>Methods" js/mapbox-api.js
 
 # 4. docs/API.md must document it AND list it in Common Properties.
 grep -n "<type>" docs/API.md

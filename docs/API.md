@@ -553,7 +553,7 @@ Use the share button to copy the current URL with all active parameters.
 
 ## Layer Source Formats
 
-Layers in an atlas config are objects in the `layers` array. Each one declares a `type` that selects the loader in `js/mapbox-api.js`. This section is the canonical reference for every supported `type`. **When a new layer type is added in `mapbox-api.js`, this section MUST be updated in the same change** — see [Adding a New Layer Type](#adding-a-new-layer-type) below.
+Layers in an atlas config are objects in the `layers` array. Each one declares a `type` that selects the loader in `js/layer-types/` (dispatched from `js/layer-types/index.js`, installed on `MapboxAPI` by `js/mapbox-api.js`). This section is the canonical reference for every supported `type`. **When a new layer type is added in `js/layer-types/`, this section MUST be updated in the same change** — see [Adding a New Layer Type](#adding-a-new-layer-type) below.
 
 ### Common Properties
 
@@ -1274,7 +1274,7 @@ A single COG `.tif` served over HTTP. Reads the COG's overview pyramid via HTTP 
 
 **Title** (`StacAPI.buildTitle`): every resulting `cog` layer's `title` is prefixed with its capture date as `[YYYY-MM-DD]` (from `properties.datetime`), e.g. `[2026-08-27] Vantor WV03 Image B040001100882F10` — so layer lists (single import or the bulk atlas below) sort/scan chronologically at a glance.
 
-**Footprint outline:** when the STAC Item has a `geometry`, it's carried into the resulting `cog` config's `geojson` field and drawn as a fill+line outline (the same `config.geojson` overlay mechanism `tms` layers use for mapwarper mosaics — see `_addSimpleStyleGeoJSONOverlay` in `js/mapbox-api.js`). This matters because a scene's `bbox` is an axis-aligned rectangle that can cover a lot of empty area for a narrow or diagonal footprint — the outline traces the actual scene geometry. The footprint feature's `properties.id` is set to the layer's title, so hovering it in the inspect badge (`js/map-marker-manager.js`, which falls back to a feature's `id` property when the layer has no `inspect` config of its own) shows the title rather than an opaque generated feature id.
+**Footprint outline:** when the STAC Item has a `geometry`, it's carried into the resulting `cog` config's `geojson` field and drawn as a fill+line outline (the same `config.geojson` overlay mechanism `tms` layers use for mapwarper mosaics — see `_addSimpleStyleGeoJSONOverlay` in `js/mapbox-api/simple-style-overlay.js`). This matters because a scene's `bbox` is an axis-aligned rectangle that can cover a lot of empty area for a narrow or diagonal footprint — the outline traces the actual scene geometry. The footprint feature's `properties.id` is set to the layer's title, so hovering it in the inspect badge (`js/map-marker-manager.js`, which falls back to a feature's `id` property when the layer has no `inspect` config of its own) shows the title rather than an opaque generated feature id.
 
 **Attribution** (`StacAPI.buildAttribution`): the layer's `attribution` links through developmentseed.org's stac-map viewer — `https://developmentseed.org/stac-map/?href=<item-json-url>&viz=asset:<picked-key>` — rather than straight at the raw Item JSON, so clicking it opens something explorable (footprint, asset list, a preview of the picked asset) instead of a JSON blob.
 
@@ -1613,7 +1613,7 @@ A network of routes and their stops kept in a Google Sheet, drawn in the route s
 
 **Exporting to a sheet.** Download on a route card, or Export on a route layer in the layer editor, offers a **Route sheet** CSV option. It writes a waypoints CSV and a routes CSV in this layout, with each route's amche link in a `link` column, ready to paste into the sheet.
 
-**Implementation:** `_createRoutesLayer` in `js/mapbox-api.js` draws the layer as `geojson` once `routeSheets.load()` returns; the other dispatch switches treat it as `geojson`. It takes the default (middle) slot in `getInsertPosition`.
+**Implementation:** `_createRoutesLayer` in `js/layer-types/routes.js` draws the layer as `geojson` once `routeSheets.load()` returns; the other dispatch switches treat it as `geojson`. It takes the default (middle) slot in `getInsertPosition`.
 
 ### `sheet` — Google Sheet, every tab combined
 
@@ -2026,22 +2026,39 @@ Also edit `js/map-init.js` → `loadConfiguration()` to read and act on it befor
 
 When you add support for a new `type` value (e.g. `cog`, `pmtiles`, ...), touch every location in this list and update [Layer Source Formats](#layer-source-formats) in the same change:
 
-### 1. `js/mapbox-api.js` — add the type to all five dispatch switches
+### 1. `js/layer-types/` — add the type's module and its dispatch cases
+
+`js/mapbox-api.js` is a thin facade: the `MapboxAPI` constructor plus `installMethods()` (`js/mapbox-api/install.js`), which copies every method module onto `MapboxAPI.prototype`. Each module exports a plain object of methods that keep using `this` exactly as class methods would.
+
+1. Create `js/layer-types/mytype.js` exporting `mytypeMethods` with the four handlers, following `js/layer-types/tms.js` or `js/layer-types/wms.js`:
 
 ```javascript
-// createLayerGroup
+export const mytypeMethods = {
+    _createMyTypeLayer(groupId, config, visible) { ... },
+    _updateMyTypeLayerVisibility(groupId, config, visible) { ... },
+    _removeMyTypeLayer(groupId, config) { ... },
+    _updateMyTypeLayerOpacity(groupId, config, opacity) { ... },
+};
+```
+
+2. Import it in `js/mapbox-api.js` and add it to the `installMethods(MapboxAPI.prototype, [...])` list.
+
+3. Add the type to the four dispatch switches in `js/layer-types/index.js` and to `getLayerGroupIds` in `js/mapbox-api/layer-ids.js`:
+
+```javascript
+// createLayerGroup (js/layer-types/index.js)
 case 'mytype': return this._createMyTypeLayer(groupId, config, visible);
-// updateLayerGroupVisibility
+// updateLayerGroupVisibility (js/layer-types/index.js)
 case 'mytype': return this._updateMyTypeLayerVisibility(groupId, config, visible);
-// removeLayerGroup
+// removeLayerGroup (js/layer-types/index.js)
 case 'mytype': return this._removeMyTypeLayer(groupId, config);
-// updateLayerOpacity
+// updateLayerOpacity (js/layer-types/index.js)
 case 'mytype': return this._updateMyTypeLayerOpacity(groupId, config, opacity);
-// getLayerGroupIds — return the actual map layer IDs the type owns
+// getLayerGroupIds (js/mapbox-api/layer-ids.js) — return the actual map layer IDs the type owns
 case 'mytype': return [`mytype-layer-${groupId}`].filter(id => this._map.getLayer(id));
 ```
 
-Implement the four `_createMyTypeLayer` / `_updateMyTypeLayerVisibility` / `_removeMyTypeLayer` / `_updateMyTypeLayerOpacity` methods following the existing TMS / WMS structure.
+Shared helpers used across types live in `js/mapbox-api/`: `providers.js` (COG / PMTiles tile providers, the vector source registry), `style-filter.js` / `style-merge.js` / `style-apply.js` (layer config, default-style merging, applying style), `icons.js`, `time.js` and `mosaic.js` (time-based URLs), `blinking.js`, `simple-style-overlay.js` (the `config.geojson` footprint overlay), `layer-ids.js`, `layer-state.js` (dimming, colour key), `lifecycle.js` (refresh, prefetch, cleanup), `query.js` and `events.js` (map proxies). Keep each module under 300 lines; if a type grows past that, split it the way `geojson` is split (`geojson.js`, `geojson-layers.js`, `geojson-state.js`, `geojson-segregated.js`).
 
 ### 2. `js/layer-order-manager.js` — set the layer slot
 
