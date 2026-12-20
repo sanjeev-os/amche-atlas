@@ -991,6 +991,7 @@
           "io-lulc-annual-v02"
         ],
         "viewportBbox": true,
+        "datetime": "2017-01-01T00:00:00Z/..",
         "sortby": [
           {
             "field": "properties.datetime",
@@ -1203,6 +1204,7 @@
           "esa-cci-lc"
         ],
         "viewportBbox": true,
+        "datetime": "1992-01-01T00:00:00Z/..",
         "sortby": [
           {
             "field": "properties.datetime",

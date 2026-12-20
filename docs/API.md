@@ -403,6 +403,10 @@ search — see the `tms` layer type). Combined with `time` as the search's
 `datetime` range (`timeStart/time`). Omitted for layers that only use a
 single as-of date (`urlTimeParam`/`timeProperty`).
 
+Until a range is picked, the search covers the last 12 months. For a dataset
+that ended before that, set `pcMosaicSearch.datetime` in the layer's config to
+its default range, e.g. `"2017-01-01T00:00:00Z/.."` (`..` leaves the end open).
+
 **Format:** `?timeStart=<ISO 8601 timestamp>`
 
 **Example:**

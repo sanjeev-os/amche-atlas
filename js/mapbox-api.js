@@ -114,6 +114,7 @@ export class MapboxAPI {
         this._layerDataPrefetch = new Map(); // url -> in-flight/resolved GeoJSON promise, see prefetchLayerData
         this._dimSnapshots = new Map(); // groupId -> [[layerId, paintProp, originalValue]], see setLayerGroupDimmed
         this._opacityRecorder = null; // active snapshot array while a dim is being applied
+        this._mosaicRequests = new Map();
         this._mosaicDateRanges = new Map(); // groupId -> {startIso, endIso} last used to register a PC mosaic search
         this._mosaicRegisteredBbox = new Map(); // groupId -> padded [w,s,e,n] a viewportBbox search is currently registered for
 
@@ -381,11 +382,12 @@ export class MapboxAPI {
         } catch (error) {
             console.warn('[MapboxAPI] Failed to seed Planetary Computer mosaic date range:', error);
         }
-        if (this._mosaicDateRanges.has(groupId)) return;
+        if (!this._timeBasedLayers.has(groupId) || this._mosaicDateRanges.has(groupId)) return;
         const end = new Date();
         const start = new Date(end);
         start.setUTCFullYear(end.getUTCFullYear() - 1);
-        await this._registerPlanetaryComputerMosaicRange(groupId, config, start.toISOString(), end.toISOString())
+        const [startIso, endIso] = config.pcMosaicSearch.datetime?.split('/') ?? [start.toISOString(), end.toISOString()];
+        await this._registerPlanetaryComputerMosaicRange(groupId, config, startIso, endIso)
             .catch(error => console.warn('[MapboxAPI] Failed to register Planetary Computer mosaic search:', error));
     }
 
@@ -420,6 +422,8 @@ export class MapboxAPI {
             bbox = search.bbox || config.bbox || atlasBbox;
         }
 
+        const request = {};
+        this._mosaicRequests.set(groupId, request);
         const response = await fetch('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -435,7 +439,7 @@ export class MapboxAPI {
 
         const result = await response.json();
         const searchId = result.searchid || result.id;
-        if (!searchId) return;
+        if (!searchId || this._mosaicRequests.get(groupId) !== request) return;
 
         this._mosaicDateRanges.set(groupId, { startIso, endIso });
         if (search.viewportBbox) this._mosaicRegisteredBbox.set(groupId, bbox);
@@ -447,9 +451,11 @@ export class MapboxAPI {
     }
 
     async _registerStaticPlanetaryComputerMosaic(groupId, config) {
-        const collections = new URL(config.url.replace(/[{}]/g, '')).searchParams.getAll('collection');
-        if (!collections.length) return;
         try {
+            const collections = new URL(config.url.replace(/[{}]/g, '')).searchParams.getAll('collection');
+            if (!collections.length) return;
+            const request = {};
+            this._mosaicRequests.set(groupId, request);
             const response = await fetch('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -458,7 +464,7 @@ export class MapboxAPI {
             if (!response.ok) return;
             const result = await response.json();
             const searchId = result.searchid || result.id;
-            if (!searchId) return;
+            if (!searchId || this._mosaicRequests.get(groupId) !== request) return;
             const newUrl = config.url.replace(/\/mosaic\/[^/]+\/tiles\//, `/mosaic/${searchId}/tiles/`);
             config.url = newUrl;
             this._updateTMSLayerTime(groupId, config, newUrl);
@@ -477,7 +483,11 @@ export class MapboxAPI {
         if (source) {
             // Remove and re-add source with new URL
             const layerId = `tms-layer-${groupId}`;
+            let visible = true;
+            let opacity;
             if (this._map.getLayer(layerId)) {
+                visible = this._map.getLayoutProperty(layerId, 'visibility') !== 'none';
+                opacity = this._map.getPaintProperty(layerId, 'raster-opacity');
                 this._map.removeLayer(layerId);
             }
             this._map.removeSource(sourceId);
@@ -520,9 +530,9 @@ export class MapboxAPI {
                 style: {
                     ...(this._defaultStyles.raster || {}),
                     ...(config.style || {}),
-                    'raster-opacity': config.style?.['raster-opacity'] || config.opacity || this._defaultStyles.raster?.['raster-opacity'] || 1
+                    'raster-opacity': opacity ?? (config.style?.['raster-opacity'] || config.opacity || this._defaultStyles.raster?.['raster-opacity'] || 1)
                 },
-                visible: true
+                initiallyChecked: visible
             }, 'raster');
 
             this._addLayerWithSlot(layerConfig, LayerOrderManager.getInsertPosition(this._map, 'tms', null, config, this._orderedGroups));
@@ -809,6 +819,7 @@ export class MapboxAPI {
             if (this._timeBasedLayers.has(groupId)) {
                 this._timeBasedLayers.delete(groupId);
             }
+            this._mosaicRequests.delete(groupId);
             this._mosaicDateRanges.delete(groupId);
             this._mosaicRegisteredBbox.delete(groupId);
             clearTimeout(this._pcMosaicDebounceTimers?.get(groupId));
@@ -4713,6 +4724,7 @@ export class MapboxAPI {
             this._pcMosaicDebounceTimers.clear();
         }
         clearTimeout(this._mosaicViewportDebounceTimer);
+        this._mosaicRequests.clear();
         this._mosaicDateRanges.clear();
         this._mosaicRegisteredBbox.clear();
 
