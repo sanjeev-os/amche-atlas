@@ -23,6 +23,8 @@ import { summaryDetailsMethods } from './map-marker-manager/summary-details.js';
 import { featureActionsMethods } from './map-marker-manager/feature-actions.js';
 import { featureFilterMethods } from './map-marker-manager/feature-filter.js';
 import { idRowMethods } from './map-marker-manager/id-row.js';
+import { idRowLabelsMethods } from './map-marker-manager/id-row-labels.js';
+import { idRowEditMethods } from './map-marker-manager/id-row-edit.js';
 import { contentSyncMethods } from './map-marker-manager/content-sync.js';
 import { identityMethods } from './map-marker-manager/identity.js';
 import { markerApiMethods } from './map-marker-manager/marker-api.js';
@@ -207,6 +209,8 @@ installMethods(MapMarkerManager.prototype, [
     featureActionsMethods,
     featureFilterMethods,
     idRowMethods,
+    idRowLabelsMethods,
+    idRowEditMethods,
     contentSyncMethods,
     identityMethods,
     markerApiMethods,
