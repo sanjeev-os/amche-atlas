@@ -1,6 +1,7 @@
 import { guessPropertyKind } from '../mapbox-style-spec.js';
 import { localizeTextField } from '../locale-text-field.js';
 import { localeManager } from '../locale-manager.js';
+import { withFeatureStateDependency } from './symbol-feature-state.js';
 
 export const styleFilterMethods = {
     /**
@@ -147,18 +148,19 @@ export const styleFilterMethods = {
     _addLayerWithSlot(layerConfig, insertPosition) {
         // Check if insertPosition is a slot name
         const slotNames = ['bottom', 'middle', 'top'];
+        const layer = withFeatureStateDependency(layerConfig);
 
         if (insertPosition && slotNames.includes(insertPosition)) {
             // Use slot-based insertion
             // Reference: https://docs.mapbox.com/style-spec/reference/layers/#layer-properties
-            layerConfig.slot = insertPosition;
-            this._map.addLayer(layerConfig);
+            layer.slot = insertPosition;
+            this._map.addLayer(layer);
         } else if (insertPosition) {
             // Use traditional beforeId insertion
-            this._map.addLayer(layerConfig, insertPosition);
+            this._map.addLayer(layer, insertPosition);
         } else {
             // No position specified, append to end
-            this._map.addLayer(layerConfig);
+            this._map.addLayer(layer);
         }
     },
 
