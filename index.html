@@ -195,9 +195,7 @@
             window.amche.RENDERER_ASSETS[window.amche.RENDERER].css + '">');
     </script>
     <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"
-        href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.2/dist/mapbox-gl-draw.css">
-    <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'"
-        href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.2/dist/mapbox-gl-draw.css">
+        href="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.css">
     <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="css/styles.css">
     <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="css/layer-interactions.css">
     <link rel="preload" as="style" onload="this.onload=null;this.rel='stylesheet'" href="css/map-console.css">
@@ -930,8 +928,6 @@
     <!-- Mapbox GL JS or MapLibre GL JS, chosen by window.amche.RENDERER above -->
     <script defer src="js/gl-compat.js"></script>
     <!-- Bridges the chosen renderer's global onto `mapboxgl` for the rest of the app -->
-    <script defer src="https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.js"></script>
-    <!-- Mapbox GL Draw (for measure control) -->
     <script>
         // @mapbox/search-js-web captures `globalThis.fetch` into a module-scoped variable
         // the moment it loads, so patching window.fetch AFTER it loads (e.g. from within

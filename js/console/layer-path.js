@@ -13,7 +13,8 @@ function atlasName(atlasId) {
     return window.layerRegistry?.getAtlasMetadata?.(atlasId)?.name || atlasId;
 }
 
-export function layerPath(layer, fallbackAtlas = window.layerRegistry?.getCurrentAtlas?.()) {
+export function layerPath(layer, fallbackAtlas) {
+    if (fallbackAtlas === undefined) fallbackAtlas = window.layerRegistry?.getCurrentAtlas?.();
     if (layer._sourceAtlas) atlasOf.set(layer.id, layer._sourceAtlas);
     const atlasId = layer._sourceAtlas || atlasOf.get(layer.id) || fallbackAtlas;
     return {
