@@ -4,7 +4,9 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const src = fs.readFileSync(path.join(rootDir, 'js/map-marker-manager.js'), 'utf8');
+const moduleDir = path.join(rootDir, 'js/map-marker-manager');
+const src = [path.join(rootDir, 'js/map-marker-manager.js'), ...fs.readdirSync(moduleDir).map(file => path.join(moduleDir, file))]
+    .map(file => fs.readFileSync(file, 'utf8')).join('\n');
 
 /**
  * The docked marker column is positioned off the top-right tool rail. The
@@ -25,7 +27,7 @@ describe('docked marker column finds the right tool rail', () => {
         const docWide = /document\s*\.\s*querySelector\(\s*['"][^'"]*ctrl-top-right/;
         expect(
             docWide.test(src),
-            'js/map-marker-manager.js must not resolve the top-right rail with a ' +
+            'js/map-marker-manager must not resolve the top-right rail with a ' +
             'document-wide query: the console atlas browser\'s mini-map has a rail ' +
             'with the same classes. Use this._map.getContainer().querySelector(...).'
         ).toBe(false);
