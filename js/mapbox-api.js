@@ -485,9 +485,13 @@ export class MapboxAPI {
             const layerId = `tms-layer-${groupId}`;
             let visible = true;
             let opacity;
+            let aboveId;
             if (this._map.getLayer(layerId)) {
                 visible = this._map.getLayoutProperty(layerId, 'visibility') !== 'none';
                 opacity = this._map.getPaintProperty(layerId, 'raster-opacity');
+                const stack = this._map.getStyle().layers;
+                const index = stack.findIndex(layer => layer.id === layerId);
+                aboveId = stack.slice(index + 1).find(layer => layer.slot === stack[index]?.slot)?.id;
                 this._map.removeLayer(layerId);
             }
             this._map.removeSource(sourceId);
@@ -536,6 +540,7 @@ export class MapboxAPI {
             }, 'raster');
 
             this._addLayerWithSlot(layerConfig, LayerOrderManager.getInsertPosition(this._map, 'tms', null, config, this._orderedGroups));
+            if (aboveId) this._map.moveLayer(layerId, aboveId);
             LayerOrderManager.logLayerStack(this._map, `After adding TMS layer: ${config.id}`);
 
         }

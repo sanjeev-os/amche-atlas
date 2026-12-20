@@ -4,7 +4,7 @@ import { MapboxAPI } from '../mapbox-api.js';
 const TILES = '/tiles/WebMercatorQuad/{z}/{x}/{y}@2x?collection=demo&assets=a';
 const URL_FOR = (id) => `https://planetarycomputer.microsoft.com/api/data/v1/mosaic/${id}${TILES}`;
 
-function createApi({ visibility = 'visible', opacity = 0.4 } = {}) {
+function createApi({ visibility = 'visible', opacity = 0.4, layers = [] } = {}) {
     const added = [];
     const api = Object.create(MapboxAPI.prototype);
     Object.assign(api, {
@@ -16,7 +16,8 @@ function createApi({ visibility = 'visible', opacity = 0.4 } = {}) {
             removeLayer: vi.fn(),
             removeSource: vi.fn(),
             addSource: vi.fn(),
-            getStyle: () => ({ layers: [] })
+            moveLayer: vi.fn(),
+            getStyle: () => ({ layers })
         },
         _defaultStyles: { raster: {} },
         _stylePropertyMapping: { layout: { common: ['visibility'] }, paint: { raster: ['raster-opacity'] } },
@@ -41,6 +42,18 @@ describe('Planetary Computer mosaic registration', () => {
         api._updateTMSLayerTime('demo', { id: 'demo', type: 'tms' }, URL_FOR('new'));
         expect(added[0].layout.visibility).toBe('none');
         expect(added[0].paint['raster-opacity']).toBe(0.2);
+    });
+
+    it('puts the layer back under the one that was above it in the same slot', () => {
+        const { api } = createApi({
+            layers: [
+                { id: 'tms-layer-demo', slot: 'bottom' },
+                { id: 'labels', slot: 'top' },
+                { id: 'tms-layer-other', slot: 'bottom' }
+            ]
+        });
+        api._updateTMSLayerTime('demo', { id: 'demo', type: 'tms' }, URL_FOR('new'));
+        expect(api._map.moveLayer).toHaveBeenCalledWith('tms-layer-demo', 'tms-layer-other');
     });
 
     it('ignores an older registration that finishes after a newer one', async () => {
