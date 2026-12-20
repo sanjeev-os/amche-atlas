@@ -337,7 +337,7 @@ export class MapboxAPI {
             clearTimeout(this._mosaicViewportDebounceTimer);
             this._mosaicViewportDebounceTimer = setTimeout(() => {
                 const bounds = this._map.getBounds();
-                const viewportBbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+                const viewportBbox = [Math.max(bounds.getWest(), -180), Math.max(bounds.getSouth(), -90), Math.min(bounds.getEast(), 180), Math.min(bounds.getNorth(), 90)];
 
                 this._timeBasedLayers.forEach((layerInfo, groupId) => {
                     const { config, visible } = layerInfo;
@@ -374,14 +374,19 @@ export class MapboxAPI {
         if (!match) return;
         try {
             const response = await fetch(`https://planetarycomputer.microsoft.com/api/data/v1/mosaic/${match[1]}/info`);
-            if (!response.ok) return;
-            const info = await response.json();
+            const info = response.ok ? await response.json() : null;
             const datetime = info?.search?.search?.datetime;
             const [startIso, endIso] = typeof datetime === 'string' ? datetime.split('/') : [];
             if (startIso && endIso) this._mosaicDateRanges.set(groupId, { startIso, endIso });
         } catch (error) {
             console.warn('[MapboxAPI] Failed to seed Planetary Computer mosaic date range:', error);
         }
+        if (this._mosaicDateRanges.has(groupId)) return;
+        const end = new Date();
+        const start = new Date(end);
+        start.setUTCFullYear(end.getUTCFullYear() - 1);
+        await this._registerPlanetaryComputerMosaicRange(groupId, config, start.toISOString(), end.toISOString())
+            .catch(error => console.warn('[MapboxAPI] Failed to register Planetary Computer mosaic search:', error));
     }
 
     /**
@@ -409,7 +414,7 @@ export class MapboxAPI {
             const bounds = this._map.getBounds();
             const w = bounds.getWest(), s = bounds.getSouth(), e = bounds.getEast(), n = bounds.getNorth();
             const padX = (e - w), padY = (n - s);
-            bbox = [w - padX, s - padY, e + padX, n + padY];
+            bbox = [Math.max(w - padX, -180), Math.max(s - padY, -90), Math.min(e + padX, 180), Math.min(n + padY, 90)];
         } else {
             const atlasBbox = window.layerRegistry?.getAtlasMetadata?.(window.layerRegistry.getCurrentAtlas?.())?.bbox;
             bbox = search.bbox || config.bbox || atlasBbox;
@@ -439,6 +444,27 @@ export class MapboxAPI {
         config.url = newUrl;
 
         this._updateTMSLayerTime(groupId, config, newUrl);
+    }
+
+    async _registerStaticPlanetaryComputerMosaic(groupId, config) {
+        const collections = new URL(config.url.replace(/[{}]/g, '')).searchParams.getAll('collection');
+        if (!collections.length) return;
+        try {
+            const response = await fetch('https://planetarycomputer.microsoft.com/api/data/v1/mosaic/register', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ collections })
+            });
+            if (!response.ok) return;
+            const result = await response.json();
+            const searchId = result.searchid || result.id;
+            if (!searchId) return;
+            const newUrl = config.url.replace(/\/mosaic\/[^/]+\/tiles\//, `/mosaic/${searchId}/tiles/`);
+            config.url = newUrl;
+            this._updateTMSLayerTime(groupId, config, newUrl);
+        } catch (error) {
+            console.warn('[MapboxAPI] Failed to register Planetary Computer mosaic search:', error);
+        }
     }
 
     /**
@@ -636,9 +662,11 @@ export class MapboxAPI {
             // Register time-based layers
             if (config.urlTimeParam || config.timeProperty || config.pcMosaicSearch) {
                 this._timeBasedLayers.set(groupId, { config, visible });
-                if (config.pcMosaicSearch?.viewportBbox) {
+                if (config.pcMosaicSearch) {
                     this._seedMosaicDateRange(groupId, config);
                 }
+            } else if (/planetarycomputer\.microsoft\.com\/api\/data\/v1\/mosaic\/[^/]+\/tiles\//.test(config.url || '')) {
+                this._registerStaticPlanetaryComputerMosaic(groupId, config);
             }
 
             switch (config.type) {
