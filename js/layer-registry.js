@@ -948,31 +948,6 @@ export class LayerRegistry {
                 }
             }
 
-            // Also check if we need to load the cross-config's library
-            try {
-                const layerLibrary = await fetchConfigJson('config/_map-layer-presets.json');
-
-                // Look for the original layer ID in the main library
-                const libraryLayer = layerLibrary.layers.find(lib => lib.id === originalLayerId);
-
-                if (libraryLayer) {
-
-                    return {
-                        ...libraryLayer,
-                        id: layerId, // Keep the prefixed ID
-                        title: `${libraryLayer.title} (${configPrefix})`, // Add config source to title
-                        _sourceConfig: configPrefix,
-                        _originalId: originalLayerId,
-                        // Preserve important URL-specific properties
-                        ...(layerConfig._originalJson && { _originalJson: layerConfig._originalJson }),
-                        ...(layerConfig.initiallyChecked !== undefined && { initiallyChecked: layerConfig.initiallyChecked }),
-                        ...(layerConfig.opacity !== undefined && { opacity: layerConfig.opacity })
-                    };
-                }
-            } catch (libraryError) {
-                // Ignore library loading errors
-            }
-
             return null;
 
         } catch (error) {
