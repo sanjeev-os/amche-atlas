@@ -5,7 +5,9 @@ import { fileURLToPath } from 'url';
 import { dockSide } from '../map-marker-manager.js';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
-const src = fs.readFileSync(path.join(rootDir, 'js/map-marker-manager.js'), 'utf8');
+const moduleDir = path.join(rootDir, 'js/map-marker-manager');
+const src = [path.join(rootDir, 'js/map-marker-manager.js'), ...fs.readdirSync(moduleDir).map(file => path.join(moduleDir, file))]
+    .map(file => fs.readFileSync(file, 'utf8')).join('\n');
 
 describe('docked marker panels dock on the side nearer their point', () => {
     it('picks the left column for points in the left half and the right column otherwise', () => {
