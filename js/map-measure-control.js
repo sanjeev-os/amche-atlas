@@ -2,11 +2,16 @@
  * MeasureControl - draw lines/polygons and measure their length and area.
  *
  * Adapted from https://github.com/jdsantos/maplibre-gl-measures for Mapbox GL JS.
- * Uses the globally loaded MapboxDraw (@mapbox/mapbox-gl-draw) and turf (@turf/turf).
+ * Loads MapboxDraw (@mapbox/mapbox-gl-draw) on first use; uses the global turf (@turf/turf).
  */
 
 import { trackEvent } from './analytics.js';
 import { button } from './console/find-rows.js';
+import { loadScript } from './lazy-script.js';
+
+const DRAW_SCRIPT_URL = 'https://cdn.jsdelivr.net/npm/@mapbox/mapbox-gl-draw@1.5.0/dist/mapbox-gl-draw.js';
+const MODE_LINE = 'draw_line_string';
+const MODE_POLYGON = 'draw_polygon';
 
 const DRAW_LABELS_SOURCE_ID = 'source-draw-labels';
 const DRAW_LABELS_LAYER_ID = 'layer-draw-labels';
@@ -28,7 +33,7 @@ export class MeasureControl {
         };
 
         const s = this.options.style;
-        this._drawCtrl = new MapboxDraw({
+        this._drawOptions = {
             displayControlsDefault: false,
             styles: [
                 {
@@ -112,14 +117,13 @@ export class MeasureControl {
                     }
                 }
             ]
-        });
+        };
     }
 
     onAdd(map) {
         this._map = map;
-        this._map.addControl(this._drawCtrl, 'top-left');
-        // MapboxDraw renders an empty control group (displayControlsDefault: false);
-        // it is hidden via the `.mapboxgl-ctrl-group:empty` rule in css/styles.css.
+        this._boxZoomInitial = map.boxZoom.isEnabled();
+        map.boxZoom.disable();
         this._initControl();
         this._registerEvents();
         this._recreateSourceAndLayers();
@@ -134,7 +138,8 @@ export class MeasureControl {
             if (this._map.getLayer(DRAW_NODES_LAYER_ID)) this._map.removeLayer(DRAW_NODES_LAYER_ID);
             if (this._map.getSource(DRAW_LABELS_SOURCE_ID)) this._map.removeSource(DRAW_LABELS_SOURCE_ID);
             if (this._map.getSource(DRAW_NODES_SOURCE_ID)) this._map.removeSource(DRAW_NODES_SOURCE_ID);
-            this._map.removeControl(this._drawCtrl);
+            if (this._drawCtrl) this._map.removeControl(this._drawCtrl);
+            if (this._boxZoomInitial) this._map.boxZoom.enable();
         } catch (e) { /* ignore */ }
         if (this._container?.parentNode) this._container.parentNode.removeChild(this._container);
         this._map = undefined;
@@ -155,9 +160,38 @@ export class MeasureControl {
         this._toolsContainer.className = 'measure-tools';
         this._container.appendChild(this._toolsContainer);
 
-        this._initDrawBtn(this._drawCtrl.modes.DRAW_LINE_STRING);
-        this._initDrawBtn(this._drawCtrl.modes.DRAW_POLYGON);
+        this._initDrawBtn(MODE_LINE);
+        this._initDrawBtn(MODE_POLYGON);
         this._initClearBtn();
+    }
+
+    _ensureDraw() {
+        if (!this._drawReady) {
+            this._drawReady = loadScript(DRAW_SCRIPT_URL, 'MapboxDraw').then((Draw) => {
+                if (!this._map) throw new Error('Measure control was removed');
+                this._drawCtrl = new Draw(this._drawOptions);
+                this._map.addControl(this._drawCtrl, 'top-left');
+                return this._drawCtrl;
+            }).catch((error) => {
+                this._drawReady = null;
+                throw error;
+            });
+        }
+        return this._drawReady;
+    }
+
+    async _changeMode(mode) {
+        let draw;
+        try {
+            draw = await this._ensureDraw();
+        } catch (error) {
+            console.warn('Measure tool unavailable:', error);
+            if (this._expanded) this._toggleTools();
+            return;
+        }
+        if (!this._expanded) return;
+        try { draw.changeMode(mode); } catch (e) { /* ignore */ }
+        this._setActiveMode(mode);
     }
 
     _toggleTools() {
@@ -168,12 +202,11 @@ export class MeasureControl {
             trackEvent('measure_use');
             // Reveal existing measurements and activate line measurement by default.
             this._setMeasurementsVisible(true);
-            const lineMode = this._drawCtrl.modes.DRAW_LINE_STRING;
-            try { this._drawCtrl.changeMode(lineMode); } catch (e) { /* ignore */ }
-            this._setActiveMode(lineMode);
+            this._setActiveMode(MODE_LINE);
+            this._changeMode(MODE_LINE);
         } else {
             // Leave any active drawing mode and hide measurements when collapsing.
-            try { this._drawCtrl.changeMode('simple_select'); } catch (e) { /* ignore */ }
+            try { this._drawCtrl?.changeMode('simple_select'); } catch (e) { /* ignore */ }
             this._setActiveMode(null);
             this._setMeasurementsVisible(false);
         }
@@ -186,21 +219,19 @@ export class MeasureControl {
     }
 
     _initDrawBtn(mode) {
-        const isLine = mode === this._drawCtrl.modes.DRAW_LINE_STRING;
+        const isLine = mode === MODE_LINE;
         const btn = isLine
             ? button('', 'bezier2', 'Measure distance')
             : button('', 'pentagon', 'Measure area');
         btn.dataset.mode = mode;
-        btn.addEventListener('click', () => {
-            this._drawCtrl.changeMode(mode);
-            this._setActiveMode(mode);
-        });
+        btn.addEventListener('click', () => this._changeMode(mode));
         this._toolsContainer.appendChild(btn);
     }
 
     _initClearBtn() {
         const btn = button('', 'trash', 'Clear measurements');
         btn.addEventListener('click', () => {
+            if (!this._drawCtrl) return;
             this._drawCtrl.deleteAll();
             this._updateLabels();
         });
@@ -284,7 +315,7 @@ export class MeasureControl {
     }
 
     _updateLabels() {
-        if (!this._map) return;
+        if (!this._map || !this._drawCtrl) return;
         let source = this._map.getSource(DRAW_LABELS_SOURCE_ID);
         if (!source) {
             this._recreateSourceAndLayers();

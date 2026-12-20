@@ -1062,10 +1062,8 @@ export class MapInitializer {
             map.addControl(window.attributionControl, 'bottom-right');
             window.scaleControl = new MapScaleControl();
             map.addControl(window.scaleControl, 'bottom-right');
-            if (typeof MapboxDraw !== 'undefined') {
-                window.measureControl = new MeasureControl();
-                window.scaleControl.addTool(window.measureControl);
-            }
+            window.measureControl = new MeasureControl();
+            window.scaleControl.addTool(window.measureControl);
             window.scaleControl.addBeside(window.orientationControl);
             const fullscreenBtn = document.createElement('button');
             fullscreenBtn.type = 'button';
