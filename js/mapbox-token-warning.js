@@ -14,6 +14,66 @@ export function mapboxRefusal(error) {
     return { status, html: MESSAGES[status] };
 }
 
+const ESRI_IMAGERY_TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile';
+const ESRI_ATTRIBUTION = '<a href="https://www.arcgis.com/home/item.html?id=10df2279f9684e4a9f6a7f08febac2a9">Esri World Imagery</a>';
+const FALLBACK_MESSAGE = 'Mapbox is refusing satellite tiles for this access token (too many requests), so satellite imagery now comes from Esri World Imagery.';
+const SATELLITE_TILE = /\/v4\/mapbox\.satellite\/(\d+)\/(\d+)\/(\d+)(@2x)?\.\w+/;
+
+let satelliteFallback = false;
+
+export function setSatelliteFallback(on) {
+    satelliteFallback = on;
+}
+
+export function isSatelliteRequest(url) {
+    return /\/mapbox\.satellite\//.test(url || '');
+}
+
+export function isSatelliteSource(spec) {
+    if (spec?.type !== 'raster') return false;
+    return [spec.url, ...(spec.tiles || [])].some((u) => typeof u === 'string' && u.includes('mapbox.satellite'));
+}
+
+export function esriTileUrl(url) {
+    const m = SATELLITE_TILE.exec(url || '');
+    return m ? `${ESRI_IMAGERY_TILE}/${m[1]}/${m[3]}/${m[2]}` : null;
+}
+
+export function installSatelliteFallback(options) {
+    const previous = options.transformRequest;
+    options.transformRequest = (url, resourceType) => {
+        const prior = previous ? previous(url, resourceType) : undefined;
+        if (!satelliteFallback || resourceType !== 'Tile') return prior;
+        const esri = esriTileUrl(prior?.url || url);
+        return esri ? { url: esri } : prior;
+    };
+    return options;
+}
+
+function satelliteSources(map) {
+    return Object.entries(map.getStyle?.()?.sources || {})
+        .filter(([, spec]) => isSatelliteSource(spec))
+        .map(([id]) => map.getSource(id))
+        .filter(Boolean);
+}
+
+export function creditEsri(map, control = window.attributionControl) {
+    for (const source of satelliteSources(map)) {
+        source.attribution = ESRI_ATTRIBUTION;
+        if (source._options) source._options.attribution = ESRI_ATTRIBUTION;
+    }
+    control?.replaceLayerAttributions?.((id, entry) => /mapbox\.satellite/.test(JSON.stringify(entry.layer || {})) || id === 'mapbox-satellite', ESRI_ATTRIBUTION);
+}
+
+function fallBackToEsri(map) {
+    setSatelliteFallback(true);
+    const sources = satelliteSources(map);
+    sources.forEach((source) => source.reload?.());
+    map.on('sourcedata', (e) => { if (e.sourceDataType === 'metadata') creditEsri(map); });
+    map.once('idle', () => creditEsri(map));
+    console.warn(`[Mapbox] Satellite tiles refused - ${sources.length} source(s) now load Esri World Imagery`);
+}
+
 export function isTerrainRequest(url) {
     return /\/mapbox\.(terrain-rgb|terrain-dem-v1|mapbox-terrain-dem-v1)\//.test(url || '');
 }
@@ -26,11 +86,18 @@ function dropRefusedTerrain(map, url) {
 
 export function watchMapboxTokenErrors(map) {
     const shown = new Set();
+    let fellBack = false;
     const show = (refusal) => MapContextMessagesControl.show(refusal.html, { id: `${MESSAGE_ID}-${refusal.status}`, duration: 0 });
     map.on('error', (event) => {
         const refusal = mapboxRefusal(event?.error);
         if (!refusal) return;
         dropRefusedTerrain(map, event.error.url);
+        if (refusal.status === 429 && isSatelliteRequest(event.error.url) && !fellBack) {
+            fellBack = true;
+            fallBackToEsri(map);
+            refusal.html = FALLBACK_MESSAGE;
+            shown.delete(429);
+        }
         if (shown.has(refusal.status)) return;
         shown.add(refusal.status);
         console.warn(`[Mapbox] ${refusal.status} for ${event.error.url.replace(/access_token=[^&]+/, 'access_token=…')}`);

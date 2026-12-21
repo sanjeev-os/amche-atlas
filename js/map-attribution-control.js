@@ -92,6 +92,16 @@ export class MapAttributionControl {
         this._updateAttribution();
     }
 
+    replaceLayerAttributions(matches, attribution) {
+        let changed = false;
+        this._layerAttributions.forEach((entry, layerId) => {
+            if (entry.attribution === attribution || !matches(layerId, entry)) return;
+            entry.attribution = attribution;
+            changed = true;
+        });
+        if (changed) this._updateAttribution();
+    }
+
     /**
      * Remove layer-specific attribution
      */
